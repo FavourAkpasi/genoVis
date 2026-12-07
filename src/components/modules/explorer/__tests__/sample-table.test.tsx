@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -24,8 +24,11 @@ describe('SampleTable (with the real crossfilter engine in-process)', () => {
     await screen.findByText('OQ000001');
 
     await user.type(screen.getByRole('textbox', { name: 'Refine samples' }), 'brazil');
-    expect(await screen.findByText('OQ000003')).toBeInTheDocument();
-    expect(screen.queryByText('OQ000001')).not.toBeInTheDocument();
+    // Search is debounced, so wait for the refined rows — OQ000003 alone is already visible before filtering.
+    await waitFor(() => {
+      expect(screen.getByText('OQ000003')).toBeInTheDocument();
+      expect(screen.queryByText('OQ000001')).not.toBeInTheDocument();
+    });
     expect(screen.getByText(/rows in this slice — filtered on the client/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Clear/ }));

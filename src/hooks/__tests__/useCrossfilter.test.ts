@@ -54,6 +54,35 @@ describe('useCrossfilter', () => {
     expect(result.current.isActive).toBe(false);
   });
 
+  it('debounces search so a burst of keystrokes reaches the worker as one query', async () => {
+    const { result } = renderCrossfilter();
+    await waitFor(() => expect(result.current.done).toBe(true));
+    const searchQueries = () =>
+      InlineWorker.latest().sent.filter((message) => message.type === 'query' && message.filter.search !== '');
+
+    act(() => result.current.setSearch('g'));
+    act(() => result.current.setSearch('ge'));
+    act(() => result.current.setSearch('germany'));
+    expect(result.current.filter.search).toBe('germany'); // the input itself stays instant
+
+    await waitFor(() => expect(result.current.matched).toBe(2));
+    expect(searchQueries()).toHaveLength(1);
+    expect(searchQueries()[0]).toMatchObject({ filter: { search: 'germany' } });
+  });
+
+  it('applies clearing the search immediately', async () => {
+    const { result } = renderCrossfilter();
+    await waitFor(() => expect(result.current.done).toBe(true));
+    act(() => result.current.setSearch('germany'));
+    await waitFor(() => expect(result.current.matched).toBe(2));
+
+    const before = InlineWorker.latest().sent.length;
+    act(() => result.current.setSearch(''));
+    expect(InlineWorker.latest().sent.slice(before)).toEqual([
+      { type: 'query', filter: { search: '', facets: { pangoLineage: [], country: [], host: [] } } },
+    ]);
+  });
+
   it('fetches a padded window once and serves rows from it', async () => {
     const { result } = renderCrossfilter();
     await waitFor(() => expect(result.current.done).toBe(true));

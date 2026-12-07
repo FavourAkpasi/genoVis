@@ -30,7 +30,7 @@ lib/endpoints.ts  →  services/lapisService.ts  →  TanStack Query hooks  → 
                                                     PreviousData)               virtualized DOM)
 ```
 
-- **The Web Worker owns the big slice** (`src/workers/crossfilter.worker.ts`). The worker runs the paged `/sample/details` fetch loop itself: 50k rows per page, up to 2M rows. It keeps the rows in its own memory and recomputes the crossfilter on every interaction. Each facet's counts apply every _other_ facet but ignore that facet's own selection, so its values stay selectable. Row bodies only leave the worker for the ~30 visible rows, which the table requests as a window. The worker builds CSV exports too. If a filter changes during a fetch, the worker cancels the old fetch loop with a fetch token and an `AbortController`.
+- **The Web Worker owns the big slice** (`src/workers/crossfilter.worker.ts`). The worker runs the paged `/sample/details` fetch loop itself: 50k rows per page, up to 2M rows. It keeps the rows in its own memory and recomputes the crossfilter on every interaction. Each facet's counts apply every _other_ facet but ignore that facet's own selection, so its values stay selectable. Row bodies only leave the worker for the ~30 visible rows, which the table requests as a window. The worker builds CSV exports too. If a filter changes during a fetch, the worker cancels the old fetch loop with a fetch token and an `AbortController`. Facet toggles reach the worker immediately, but free-text search is debounced (200 ms, cleared searches apply at once): each query is a full pass over the slice, so sending one per keystroke would queue up passes the user has already typed past.
 - **Custom virtualization** (`src/hooks/useVirtualRows.ts`) uses fixed-height rows and no library. Only rows in the viewport, plus some overscan, are mounted.
 - **Canvas for dense data, SVG for the rest.** The Canvas scatter renders sharply on high-DPI screens and reads its colors from the CSS theme tokens. It redraws when the theme changes.
 - **Coordinated views.** Explorer filters live in a Zustand store (`src/store/explorerStore.ts`) and map to server-side LAPIS params. The lineage charts query without the lineage filter, so clicking a lineage re-highlights them instantly without a refetch.
@@ -80,7 +80,7 @@ To turn on Sentry, copy `.env.example` to `.env` and fill it in (see [Observabil
 
 ## Testing
 
-The suite has 122 unit and integration tests and covers about 95% of statements. It runs on Vitest with jsdom, uses MSW to mock the LAPIS API, and uses Testing Library for components.
+The suite has 125 unit and integration tests and covers about 95% of statements. It runs on Vitest with jsdom, uses MSW to mock the LAPIS API, and uses Testing Library for components.
 
 - **Integration-first.** Components are rendered with `renderWithProviders` (from `tests/integration/utils.tsx`), which adds the theme, a fresh QueryClient and the router. Network calls go to MSW handlers (`tests/integration/handlers.ts`), and unhandled requests fail the test.
 - **The real worker engine, in-process.** The crossfilter logic lives in `src/workers/crossfilter.engine.ts`, which has no framework or transport dependencies. Unit tests drive the engine directly. Component tests swap in `InlineWorker`, which runs the same engine in-process behind a `Worker`-shaped API. That means the sample table is tested end to end: MSW serves the data, the engine pages it in, the hook windows it, and the component renders the rows.
@@ -133,13 +133,11 @@ The SDK adds about 20 KB gzipped to the initial bundle.
 
 ## Status and roadmap
 
-**Done:** the data layer; the Explorer with linked views; the worker crossfilter at 2M rows; the virtualized table; the Canvas scatter; PNG and CSV export; the Case Study scrollytelling; the Insights teardown; route-level code splitting; the Vitest + MSW suite (122 tests, about 95% coverage); and Sentry observability.
+**Done:** the data layer; the Explorer with linked views; the worker crossfilter at 2M rows; the virtualized table; the Canvas scatter; PNG and CSV export; the Case Study scrollytelling; the Insights teardown; route-level code splitting and long-lived vendor chunks; debounced client-side search; the Vitest + MSW suite (125 tests, about 95% coverage); Sentry observability; and deployment to Vercel ([geno-vis.vercel.app](https://geno-vis.vercel.app)).
 
 **Next:**
 
-- Deploy the app.
 - Add a production build step to CI that uploads source maps to Sentry.
-- Split vendor code into its own chunk for long-term caching.
 - Do a runtime profiling pass.
 - Fetch the full 9.4M dataset in windows.
 

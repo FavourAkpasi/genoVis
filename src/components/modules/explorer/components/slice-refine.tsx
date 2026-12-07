@@ -61,8 +61,8 @@ interface SliceRefineProps {
 }
 
 /**
- * Client-side refine bar over the downloaded slice: instant free-text search plus
- * toggleable facet chips. All matching/counting runs in the crossfilter worker.
+ * Client-side refine bar over the downloaded slice: free-text search (debounced in
+ * `useCrossfilter`) plus toggleable facet chips. All matching/counting runs in the crossfilter worker.
  */
 export const SliceRefine = ({
   filter,
