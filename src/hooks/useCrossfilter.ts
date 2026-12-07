@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { SLICE_PAGE_SIZE, SLICE_TARGET } from '@/components/modules/explorer/sliceConfig';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { downloadCsv } from '@/lib/csv';
 import type { QueryParamsT } from '@/lib/endpoints';
 import { captureError, failSpan, type SpanT, startSpan } from '@/lib/observability';
@@ -19,6 +20,9 @@ const WINDOW_PAD = 40;
 /** Cap on a CSV export so a brushed 2M-row slice can't spawn a multi-GB blob. */
 export const EXPORT_LIMIT = 100_000;
 
+/** Quiet period before a search reaches the worker — each query is a full pass over up to 2M rows. */
+export const SEARCH_DEBOUNCE_MS = 200;
+
 interface WindowDataT {
   start: number;
   rows: DetailRowT[];
@@ -29,7 +33,7 @@ interface WindowDataT {
  *
  * The worker fetches + holds all rows off the main thread; this hook only:
  *  - kicks off the paged fetch whenever the server filters change,
- *  - dispatches the client-side filter on every keystroke/toggle,
+ *  - dispatches the client-side filter (facet toggles immediately, search debounced),
  *  - and pulls the *visible window* of rows on demand (never the whole slice).
  *
  * To switch to the alternate TanStack ingestion path, stop sending `fetch` here
@@ -118,10 +122,15 @@ export const useCrossfilter = (params: QueryParamsT) => {
     worker.postMessage({ type: 'fetch', params: paramsRef.current, target: SLICE_TARGET, pageSize: SLICE_PAGE_SIZE });
   }, [paramsKey]);
 
+  // The input updates on every keystroke, but the worker only sees the search once typing pauses —
+  // otherwise a burst of keystrokes queues one full pass per character. Clearing applies at once.
+  const debouncedSearch = useDebouncedValue(filter.search, SEARCH_DEBOUNCE_MS);
+  const workerSearch = filter.search.trim() === '' ? '' : debouncedSearch;
+
   // Dispatch the client-side filter on change.
   useEffect(() => {
-    workerRef.current?.postMessage({ type: 'query', filter });
-  }, [filter]);
+    workerRef.current?.postMessage({ type: 'query', filter: { search: workerSearch, facets: filter.facets } });
+  }, [workerSearch, filter.facets]);
 
   const setSearch = (search: string) => setFilter((prev) => ({ ...prev, search }));
 
