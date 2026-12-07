@@ -4,6 +4,8 @@ A high-performance dashboard for exploring **~9.4 million SARS-CoV-2 genome samp
 
 Data comes live from the open [cov-spectrum LAPIS v2 API](https://lapis.cov-spectrum.org/open/v2) (GenSpectrum). It needs no auth and no backend, and the browser calls it directly.
 
+**Live:** [geno-vis.vercel.app](https://geno-vis.vercel.app)
+
 ## The three pages
 
 | Route         | Page           | What it does                                                                                                                                                                               |
@@ -80,7 +82,7 @@ To turn on Sentry, copy `.env.example` to `.env` and fill it in (see [Observabil
 
 ## Testing
 
-The suite has 125 unit and integration tests and covers about 95% of statements. It runs on Vitest with jsdom, uses MSW to mock the LAPIS API, and uses Testing Library for components.
+The suite has 125 unit and integration tests and covers about 95% of statements. It runs on Vitest with jsdom, uses MSW to mock the LAPIS API, and uses Testing Library for components. E2E testing (Playwright) is intentionally out of scope.
 
 - **Integration-first.** Components are rendered with `renderWithProviders` (from `tests/integration/utils.tsx`), which adds the theme, a fresh QueryClient and the router. Network calls go to MSW handlers (`tests/integration/handlers.ts`), and unhandled requests fail the test.
 - **The real worker engine, in-process.** The crossfilter logic lives in `src/workers/crossfilter.engine.ts`, which has no framework or transport dependencies. Unit tests drive the engine directly. Component tests swap in `InlineWorker`, which runs the same engine in-process behind a `Worker`-shaped API. That means the sample table is tested end to end: MSW serves the data, the engine pages it in, the hook windows it, and the component renders the rows.
@@ -130,18 +132,6 @@ The SDK adds about 20 KB gzipped to the initial bundle.
 - Components and functions are arrow functions. Prop and data types use a `T` suffix (e.g. `SceneT`).
 - Nested ternaries are not allowed.
 - Tests live in `src/**/__tests__/*.test.{ts,tsx}` and import `describe`/`it`/`expect` from `vitest` (no globals).
-
-## Status and roadmap
-
-**Done:** the data layer; the Explorer with linked views; the worker crossfilter at 2M rows; the virtualized table; the Canvas scatter; PNG and CSV export; the Case Study scrollytelling; the Insights teardown; route-level code splitting and long-lived vendor chunks; debounced client-side search; the Vitest + MSW suite (125 tests, about 95% coverage); Sentry observability; and deployment to Vercel ([geno-vis.vercel.app](https://geno-vis.vercel.app)).
-
-**Next:**
-
-- Add a production build step to CI that uploads source maps to Sentry.
-- Do a runtime profiling pass.
-- Fetch the full 9.4M dataset in windows.
-
-E2E testing (Playwright) is intentionally out of scope.
 
 ## License
 
